@@ -11,7 +11,7 @@
 use super::split_pair;
 use crate::config::Keys;
 use crate::error::{Error, Result};
-use crate::model::{Asset, Market, Position, Side};
+use crate::model::{Asset, Market, Position, Side, UPrice};
 use crate::util::{base64, f, get_json, hmac_sha256, now_iso8601, opt};
 use reqwest::Client;
 use serde_json::Value;
@@ -101,6 +101,54 @@ pub async fn positions(client: &Client, keys: &Keys) -> Result<Vec<Position>> {
         });
     }
     Ok(out)
+}
+
+// ─── C2C U 价 ───────────────────────────────────────────────
+
+/// 只看单笔限额能覆盖 1000 CNY 的挂单。
+const C2C_AMOUNT_CNY: f64 = 1000.0;
+
+/// USDT 兑 CNY 的 C2C 价格：
+/// 买 USDT 看卖单里的最低价，卖 USDT 看买单里的最高价。
+pub async fn u_price(client: &Client) -> Result<UPrice> {
+    let url = format!(
+        "https://{HOST}/v3/c2c/tradingOrders/books\
+         ?quoteCurrency=cny&baseCurrency=usdt&paymentMethod=all&size=20"
+    );
+    let v = get_json(client, &url, &[]).await?;
+
+    // 商家买单：你卖出 USDT 的价格，取最高
+    let mut bid: Option<f64> = None;
+    for o in v["data"]["buy"].as_array().into_iter().flatten() {
+        if !covers(o, C2C_AMOUNT_CNY) {
+            continue;
+        }
+        let p = f(&o["price"]);
+        if p > 0.0 && bid.is_none_or(|b| p > b) {
+            bid = Some(p);
+        }
+    }
+
+    // 商家卖单：你买入 USDT 的价格，取最低
+    let mut ask: Option<f64> = None;
+    for o in v["data"]["sell"].as_array().into_iter().flatten() {
+        if !covers(o, C2C_AMOUNT_CNY) {
+            continue;
+        }
+        let p = f(&o["price"]);
+        if p > 0.0 && ask.is_none_or(|a| p < a) {
+            ask = Some(p);
+        }
+    }
+
+    Ok(UPrice { bid, ask })
+}
+
+/// 该挂单的限额区间是否覆盖给定金额。
+fn covers(order: &Value, amount: f64) -> bool {
+    let min = f(&order["quoteMinAmountPerOrder"]);
+    let max = f(&order["quoteMaxAmountPerOrder"]);
+    (min <= 0.0 || min < amount) && (max <= 0.0 || max > amount)
 }
 
 // ─── 内部辅助 ───────────────────────────────────────────────

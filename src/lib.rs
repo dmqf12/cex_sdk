@@ -7,6 +7,7 @@
 //! | 现货 / 合约价格 | [`Cex::price`] | `f64` |
 //! | 账户资产 | [`Cex::assets`] | `Vec<Asset>` |
 //! | 合约仓位 | [`Cex::positions`] | `serde_json::Value`（JSON 数组） |
+//! | USDT 兑 CNY 的 U 价 | [`u_price`] | [`UPrice`] |
 //!
 //! 密钥从 `config/cex_key.json` 读取（可用环境变量 `CEX_KEY_FILE` 覆盖路径），格式见 [`Config`]。
 //!
@@ -51,7 +52,7 @@ pub mod util;
 
 pub use config::{Config, Keys};
 pub use error::{Error, Result};
-pub use model::{Asset, Market, Position, Side};
+pub use model::{Asset, Market, Position, Side, UPrice};
 
 use exchanges::{bg, bn, okx};
 use reqwest::Client;
@@ -176,6 +177,20 @@ impl Cex {
         };
         Ok(Value::Array(list.iter().map(Position::to_json).collect()))
     }
+}
+
+/// USDT 兑人民币（CNY）的 C2C 价格，走 OKX C2C，取单笔限额覆盖 1000 CNY 的挂单。
+///
+/// ```no_run
+/// # async fn demo() -> cex_sdk::Result<()> {
+/// let u = cex_sdk::u_price().await?;
+/// println!("{u}"); // U价 卖出=7.12 买入=7.13
+/// # Ok(())
+/// # }
+/// ```
+pub async fn u_price() -> Result<UPrice> {
+    let cex = Cex::okx().await?;
+    okx::u_price(&cex.client).await
 }
 
 /// 构建 HTTP 客户端；OKX 域名在部分网络下被 DNS 污染，这里补一个 IP 覆盖。

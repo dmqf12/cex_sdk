@@ -34,6 +34,9 @@ let usdc: f64 = bn.price("BTCUSDC", Market::Futures).await?; // 计价币可指�
 
 let assets = bn.assets().await?;                      // Vec<Asset>
 let positions: serde_json::Value = bn.positions().await?;  // JSON 数组
+
+let u = cex_sdk::u_price().await?;                    // USDT/CNY 的 C2C 价格
+println!("{u} 中间价={:?}", u.mid());                  // U价 卖出=7.12 买入=7.13
 ```
 
 `symbol` 支持 `BTC` / `BTCUSDT` / `BTC-USDC-SWAP`，计价币按 symbol 识别，缺省 USDT。
@@ -85,6 +88,7 @@ let positions: serde_json::Value = bn.positions().await?;  // JSON 数组
 | 合约价 | `/fapi/v1/ticker/price` | `/api/v5/market/ticker`（SWAP） | `/api/v2/mix/market/ticker` |
 | 资产 | `/api/v3/account` + `/sapi/v1/asset/get-funding-asset` | `/api/v5/account/balance` | `/api/v2/spot/account/assets` |
 | 仓位 | `/fapi/v2/positionRisk` | `/api/v5/account/positions?instType=SWAP` | `/api/v2/mix/position/all-position`（USDT + USDC 本位） |
+| U 价（USDT/CNY） | — | `/v3/c2c/tradingOrders/books`（C2C，1000 CNY 档） | — |
 
 资产估值的来源：
 - bn / bg 接口不带估值字段，非 USDT/USDC 币用现货 ticker 折算（先查 `{coin}USDT`，再查 `{coin}USDC`，都取不到则 `usd_value = null`）
