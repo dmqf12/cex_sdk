@@ -1,0 +1,16 @@
+{
+  "bn": {
+    "api_key": "",
+    "secret": ""
+  },
+  "okx": {
+    "api_key": "",
+    "secret": "",
+    "passphrase": ""
+  },
+  "bg": {
+    "api_key": "",
+    "secret": "",
+    "passphrase": ""
+  }
+}
