@@ -35,7 +35,8 @@ let usdc: f64 = bn.price("BTCUSDC", Market::Futures).await?; // 计价币可指�
 let assets = bn.assets().await?;                      // Vec<Asset>
 let positions: serde_json::Value = bn.positions().await?;  // JSON 数组
 
-let u = cex_sdk::u_price().await?;                    // USDT/CNY 的 C2C 价格
+let u = cex_sdk::u_price(None).await?;                // USDT/CNY 的 C2C 价格，默认 1000 CNY 档
+let u2 = cex_sdk::u_price(Some(50_000.0)).await?;     // 指定金额档
 println!("{u} 中间价={:?}", u.mid());                  // U价 卖出=7.12 买入=7.13
 ```
 

@@ -179,18 +179,23 @@ impl Cex {
     }
 }
 
-/// USDT 兑人民币（CNY）的 C2C 价格，走 OKX C2C，取单笔限额覆盖 1000 CNY 的挂单。
+/// USDT 兑人民币（CNY）的 C2C 价格，走 OKX C2C。
+///
+/// `amount_cny`：希望成交的金额（CNY），只保留单笔限额覆盖该金额的挂单；
+/// 传 `None` 用默认值 1000 CNY。
 ///
 /// ```no_run
 /// # async fn demo() -> cex_sdk::Result<()> {
-/// let u = cex_sdk::u_price().await?;
-/// println!("{u}"); // U价 卖出=7.12 买入=7.13
+/// let u = cex_sdk::u_price(None).await?;            // 默认 1000 CNY 档
+/// let u2 = cex_sdk::u_price(Some(50_000.0)).await?; // 5 万 CNY 档
+/// println!("{u} / {u2}"); // U价 卖出=7.12 买入=7.13
 /// # Ok(())
 /// # }
 /// ```
-pub async fn u_price() -> Result<UPrice> {
+pub async fn u_price(amount_cny: Option<f64>) -> Result<UPrice> {
     let cex = Cex::okx().await?;
-    okx::u_price(&cex.client).await
+    let amount = amount_cny.unwrap_or(okx::C2C_DEFAULT_AMOUNT_CNY);
+    okx::u_price(&cex.client, amount).await
 }
 
 /// 构建 HTTP 客户端；OKX 域名在部分网络下被 DNS 污染，这里补一个 IP 覆盖。

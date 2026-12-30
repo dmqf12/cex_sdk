@@ -105,12 +105,14 @@ pub async fn positions(client: &Client, keys: &Keys) -> Result<Vec<Position>> {
 
 // ─── C2C U 价 ───────────────────────────────────────────────
 
-/// 只看单笔限额能覆盖 1000 CNY 的挂单。
-const C2C_AMOUNT_CNY: f64 = 1000.0;
+/// 默认只看单笔限额能覆盖 1000 CNY 的挂单。
+pub const C2C_DEFAULT_AMOUNT_CNY: f64 = 1000.0;
 
 /// USDT 兑 CNY 的 C2C 价格：
 /// 买 USDT 看卖单里的最低价，卖 USDT 看买单里的最高价。
-pub async fn u_price(client: &Client) -> Result<UPrice> {
+///
+/// `amount_cny` 是希望成交的金额（CNY），只保留限额区间覆盖该金额的挂单。
+pub async fn u_price(client: &Client, amount_cny: f64) -> Result<UPrice> {
     let url = format!(
         "https://{HOST}/v3/c2c/tradingOrders/books\
          ?quoteCurrency=cny&baseCurrency=usdt&paymentMethod=all&size=20"
@@ -120,7 +122,7 @@ pub async fn u_price(client: &Client) -> Result<UPrice> {
     // 商家买单：你卖出 USDT 的价格，取最高
     let mut bid: Option<f64> = None;
     for o in v["data"]["buy"].as_array().into_iter().flatten() {
-        if !covers(o, C2C_AMOUNT_CNY) {
+        if !covers(o, amount_cny) {
             continue;
         }
         let p = f(&o["price"]);
@@ -132,7 +134,7 @@ pub async fn u_price(client: &Client) -> Result<UPrice> {
     // 商家卖单：你买入 USDT 的价格，取最低
     let mut ask: Option<f64> = None;
     for o in v["data"]["sell"].as_array().into_iter().flatten() {
-        if !covers(o, C2C_AMOUNT_CNY) {
+        if !covers(o, amount_cny) {
             continue;
         }
         let p = f(&o["price"]);
