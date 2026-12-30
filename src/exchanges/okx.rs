@@ -11,7 +11,7 @@
 use super::split_pair;
 use crate::config::Keys;
 use crate::error::{Error, Result};
-use crate::model::{Asset, Market, Position, Side, UPrice};
+use crate::model::{Asset, Market, Position, Side};
 use crate::util::{base64, f, get_json, hmac_sha256, now_iso8601, opt};
 use reqwest::Client;
 use serde_json::Value;
@@ -108,11 +108,12 @@ pub async fn positions(client: &Client, keys: &Keys) -> Result<Vec<Position>> {
 /// 默认只看单笔限额能覆盖 1000 CNY 的挂单。
 pub const C2C_DEFAULT_AMOUNT_CNY: f64 = 1000.0;
 
-/// USDT 兑 CNY 的 C2C 价格：
-/// 买 USDT 看卖单里的最低价，卖 USDT 看买单里的最高价。
+/// USDT 兑 CNY 的 C2C 价格，返回 `[bid, ask]`：
+/// `bid` 是卖出 USDT 的最优价（商家买单最高），`ask` 是买入 USDT 的最优价（商家卖单最低）。
 ///
 /// `amount_cny` 是希望成交的金额（CNY），只保留限额区间覆盖该金额的挂单。
-pub async fn u_price(client: &Client, amount_cny: f64) -> Result<UPrice> {
+/// 某一侧没有可用挂单时返回错误，因此成功时返回值恒为 2 个元素。
+pub async fn u_price(client: &Client, amount_cny: f64) -> Result<Vec<f64>> {
     let url = format!(
         "https://{HOST}/v3/c2c/tradingOrders/books\
          ?quoteCurrency=cny&baseCurrency=usdt&paymentMethod=all&size=20"
@@ -143,7 +144,11 @@ pub async fn u_price(client: &Client, amount_cny: f64) -> Result<UPrice> {
         }
     }
 
-    Ok(UPrice { bid, ask })
+    match (bid, ask) {
+        (Some(b), Some(a)) => Ok(vec![b, a]),
+        (None, _) => Err(Error::Parse(format!("{amount_cny} CNY 档没有可用的 C2C 买单"))),
+        (_, None) => Err(Error::Parse(format!("{amount_cny} CNY 档没有可用的 C2C 卖单"))),
+    }
 }
 
 /// 该挂单的限额区间是否覆盖给定金额。

@@ -84,35 +84,6 @@ impl fmt::Display for Asset {
     }
 }
 
-/// USDT 兑人民币（CNY）的 C2C 价格，取单笔限额覆盖 1000 CNY 的挂单。
-///
-/// - `bid`：你卖出 USDT 能拿到的最高价
-/// - `ask`：你买入 USDT 需要付的最低价
-#[derive(Debug, Clone, Copy)]
-pub struct UPrice {
-    /// 卖出 USDT 的最优价
-    pub bid: Option<f64>,
-    /// 买入 USDT 的最优价
-    pub ask: Option<f64>,
-}
-
-impl UPrice {
-    /// 中间价（买价与卖价的均值）。
-    pub fn mid(&self) -> Option<f64> {
-        match (self.bid, self.ask) {
-            (Some(b), Some(a)) => Some((a + b) / 2.0),
-            _ => None,
-        }
-    }
-}
-
-impl fmt::Display for UPrice {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let show = |v: Option<f64>| v.map_or_else(|| "--".to_string(), |x| format!("{x:.2}"));
-        write!(f, "U价 卖出={} 买入={}", show(self.bid), show(self.ask))
-    }
-}
-
 /// 合约仓位。
 /// 金额类字段（`notional` / `margin` / `pnl`）的单位是合约的**计价币**，
 /// 可能是 USDT 也可能是 USDC，由 [`Position::symbol`] 的后缀决定。

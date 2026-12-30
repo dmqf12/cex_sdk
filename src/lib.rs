@@ -7,7 +7,7 @@
 //! | 现货 / 合约价格 | [`Cex::price`] | `f64` |
 //! | 账户资产 | [`Cex::assets`] | `Vec<Asset>` |
 //! | 合约仓位 | [`Cex::positions`] | `serde_json::Value`（JSON 数组） |
-//! | USDT 兑 CNY 的 U 价 | [`u_price`] | [`UPrice`] |
+//! | USDT 兑 CNY 的 U 价 | [`u_price`] | `Vec<f64>`（`[bid, ask]`） |
 //!
 //! 密钥从 `config/cex_key.json` 读取（可用环境变量 `CEX_KEY_FILE` 覆盖路径），格式见 [`Config`]。
 //!
@@ -52,7 +52,7 @@ pub mod util;
 
 pub use config::{Config, Keys};
 pub use error::{Error, Result};
-pub use model::{Asset, Market, Position, Side, UPrice};
+pub use model::{Asset, Market, Position, Side};
 
 use exchanges::{bg, bn, okx};
 use reqwest::Client;
@@ -181,18 +181,19 @@ impl Cex {
 
 /// USDT 兑人民币（CNY）的 C2C 价格，走 OKX C2C。
 ///
+/// 返回 `Vec<f64>` = `[bid, ask]`：`bid` 是卖出 USDT 的最优价，`ask` 是买入 USDT 的最优价。
 /// `amount_cny`：希望成交的金额（CNY），只保留单笔限额覆盖该金额的挂单；
 /// 传 `None` 用默认值 1000 CNY。
 ///
 /// ```no_run
 /// # async fn demo() -> cex_sdk::Result<()> {
-/// let u = cex_sdk::u_price(None).await?;            // 默认 1000 CNY 档
+/// let u = cex_sdk::u_price(None).await?;            // 默认 1000 CNY 档 → [卖价, 买价]
 /// let u2 = cex_sdk::u_price(Some(50_000.0)).await?; // 5 万 CNY 档
-/// println!("{u} / {u2}"); // U价 卖出=7.12 买入=7.13
+/// println!("卖={} 买={}", u[0], u[1]);
 /// # Ok(())
 /// # }
 /// ```
-pub async fn u_price(amount_cny: Option<f64>) -> Result<UPrice> {
+pub async fn u_price(amount_cny: Option<f64>) -> Result<Vec<f64>> {
     let cex = Cex::okx().await?;
     let amount = amount_cny.unwrap_or(okx::C2C_DEFAULT_AMOUNT_CNY);
     okx::u_price(&cex.client, amount).await

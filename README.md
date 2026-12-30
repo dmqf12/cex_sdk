@@ -37,7 +37,8 @@ let positions: serde_json::Value = bn.positions().await?;  // JSON 数组
 
 let u = cex_sdk::u_price(None).await?;                // USDT/CNY 的 C2C 价格，默认 1000 CNY 档
 let u2 = cex_sdk::u_price(Some(50_000.0)).await?;     // 指定金额档
-println!("{u} 中间价={:?}", u.mid());                  // U价 卖出=7.12 买入=7.13
+// 返回 Vec<f64> = [bid, ask]：bid = 卖出 USDT 的最优价，ask = 买入 USDT 的最优价
+println!("卖={} 买={}", u[0], u[1]);
 ```
 
 `symbol` 支持 `BTC` / `BTCUSDT` / `BTC-USDC-SWAP`，计价币按 symbol 识别，缺省 USDT。
